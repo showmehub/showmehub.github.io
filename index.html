@@ -2,36 +2,103 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Кто отписался</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Unfollow Rat</title>
 <style>
-:root{--bg:#f6f5f2;--card:#fff;--text:#1c1b19;--mute:#6d6a63;--line:#e4e1da;--acc:#c2410c}
-@media(prefers-color-scheme:dark){:root{--bg:#151412;--card:#1f1e1b;--text:#eeece6;--mute:#a29e95;--line:#33312c;--acc:#fb923c}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
-main{max-width:620px;margin:0 auto;padding:24px 16px 60px}
-h1{font-size:28px;margin:0 0 4px}
+:root{--bg:#f2f2f7;--text:#111114;--mute:#5c5c66;--line:rgba(60,60,67,.14);--acc:#c2410c;--glass:rgba(255,255,255,.62);--edge:rgba(255,255,255,.85);--shadow:0 10px 30px rgba(40,25,70,.10);--soft:rgba(118,118,128,.12);--r:24px;--p:8px}
+@media(prefers-color-scheme:dark){:root{--bg:#0b0b0f;--text:#f5f5f7;--mute:#a1a1ab;--line:rgba(235,235,245,.13);--acc:#ff9f4a;--glass:rgba(38,38,46,.58);--edge:rgba(255,255,255,.12);--shadow:0 10px 30px rgba(0,0,0,.45);--soft:rgba(118,118,128,.24)}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font:17px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(420px circle at 8% 6%,rgba(255,170,40,.50),transparent 70%),radial-gradient(460px circle at 100% 28%,rgba(255,80,140,.32),transparent 70%),radial-gradient(520px circle at 15% 92%,rgba(80,130,255,.34),transparent 70%)}
+main{max-width:520px;margin:0 auto;padding:28px 16px calc(40px + env(safe-area-inset-bottom))}
+.hero{text-align:center;margin-bottom:24px}
+.hero svg{display:block;width:112px;height:112px;margin:0 auto 14px;border-radius:50%;box-shadow:var(--shadow)}
+h1{font-size:34px;line-height:1.1;letter-spacing:-.022em;font-weight:700;margin:0 0 6px}
+.hero p{margin:0;text-wrap:balance}
+.hero .mute{font-size:14px;margin-top:8px}
 .mute{color:var(--mute)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:16px}
-ol{padding-left:20px;margin:8px 0 0}
-#drop{display:block;text-align:center;border:2px dashed var(--acc);border-radius:14px;padding:28px 16px;margin-top:16px;cursor:pointer}
-#drop b{color:var(--acc);font-size:18px}
+.card,#drop{background:var(--glass);-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);border:1px solid var(--edge);border-radius:var(--r);box-shadow:var(--shadow);margin-top:12px}
+.card{padding:var(--p) 16px}
+summary{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;font-weight:600;letter-spacing:-.01em;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary span:first-child{flex:1}
+summary::after{content:"";width:8px;height:8px;margin-right:2px;border:solid var(--mute);border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .2s ease-out}
+details[open]>summary::after{transform:rotate(45deg)}
+.badge{flex:none;min-width:30px;padding:2px 10px;border-radius:99px;background:var(--soft);font-size:15px;text-align:center;font-variant-numeric:tabular-nums}
+ol{list-style:none;counter-reset:s;padding:0;margin:6px 0 8px}
+li{counter-increment:s;position:relative;padding:6px 0 6px 36px;font-size:15px}
+li::before{content:counter(s);position:absolute;left:0;top:6px;width:24px;height:24px;border-radius:50%;background:var(--soft);font-size:13px;font-weight:600;display:grid;place-items:center}
+#drop{display:block;padding:var(--p);text-align:center;cursor:pointer}
+#drop b{display:block;background:linear-gradient(180deg,#ea580c,#c2410c);color:#fff;border-radius:calc(var(--r) - var(--p));padding:15px 16px;font-weight:600;transition:transform .1s ease-out}
+#drop span{display:block;font-size:13px;padding:8px 8px 2px}
+#drop:active b,button:active{transform:scale(.97)}
 #file{position:absolute;opacity:0;width:1px;height:1px}
-summary{cursor:pointer;font-weight:600}
-.list{max-height:360px;overflow:auto;margin-top:8px}
-.list a{display:block;padding:8px 0;border-top:1px solid var(--line);color:var(--text);text-decoration:none;overflow-wrap:anywhere}
-.list a:hover{color:var(--acc)}
-#msg{margin-top:12px;color:var(--acc)}
-button{background:none;border:1px solid var(--line);color:var(--mute);border-radius:8px;padding:8px 12px;margin-top:16px;cursor:pointer}
+#file:focus-visible+#drop,#drop:focus-within{outline:3px solid var(--acc)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.stats .card{padding:16px;text-align:center}
+.stats strong{display:block;font-size:30px;line-height:1.1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.stats small{color:var(--mute);font-size:13px}
+.hint{font-size:13px;padding-bottom:4px}
+.list{margin-top:2px}
+.list:not(.all) a:nth-child(n+8){display:none}
+.list a{display:flex;align-items:center;gap:12px;min-height:52px;color:var(--text);text-decoration:none;position:relative}
+.list a+a::before{content:"";position:absolute;top:0;left:46px;right:0;border-top:1px solid var(--line)}
+.list a:active{opacity:.55}
+.list i{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;font:600 15px/1 system-ui,sans-serif;text-transform:uppercase}
+.list span{flex:1;min-width:0;overflow-wrap:anywhere}
+.list a::after{content:"\203A";color:var(--mute);font-size:22px;line-height:1}
+.empty{padding:6px 0 10px;font-size:15px}
+#msg{margin:12px 8px 0;text-align:center;font-size:15px;color:var(--acc)}
+#msg:empty{display:none}
+button{display:block;width:100%;min-height:44px;border:0;border-radius:calc(var(--r) - var(--p));background:var(--soft);color:var(--text);font-family:inherit;font-size:15px;font-weight:600;cursor:pointer;transition:transform .1s ease-out}
+.more{margin:6px 0 4px;color:var(--acc)}
+#forget{background:none;color:var(--mute);font-weight:400;margin-top:16px}
+@media(prefers-reduced-transparency:reduce){.card,#drop{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <main>
-<h1>Кто отписался</h1>
-<div class="mute">Без пароля от Instagram. Файл никуда не отправляется: всё считается на вашем устройстве.</div>
+<header class="hero">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" aria-hidden="true">
+<rect width="640" height="640" fill="#ffb627"/>
+<g stroke="#2b2230" stroke-width="10" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M430 430 L520 520" stroke-width="72" fill="none"/>
+  <path d="M430 430 L520 520" stroke="#c8462f" stroke-width="50" fill="none"/>
+  <circle cx="292" cy="292" r="214" fill="#bfe9f2"/>
+  <clipPath id="lens"><circle cx="292" cy="292" r="199"/></clipPath>
+  <g clip-path="url(#lens)">
+    <path d="M170 520 Q180 380 292 370 Q404 380 414 520 Z" fill="#8f8a9c"/>
+    <circle cx="167" cy="194" r="70" fill="#8f8a9c"/><circle cx="167" cy="194" r="40" fill="#f4a3ad" stroke="none"/>
+    <circle cx="417" cy="194" r="70" fill="#8f8a9c"/><circle cx="417" cy="194" r="40" fill="#f4a3ad" stroke="none"/>
+    <path d="M292 160 C390 160 428 240 408 315 C388 385 335 440 292 446 C249 440 196 385 176 315 C156 240 194 160 292 160Z" fill="#a9a4b5"/>
+    <circle cx="245" cy="272" r="47" fill="#fff"/><circle cx="339" cy="272" r="47" fill="#fff"/>
+    <circle cx="251" cy="279" r="13" fill="#2b2230" stroke="none"/><circle cx="333" cy="279" r="13" fill="#2b2230" stroke="none"/>
+    <circle cx="256" cy="274" r="4" fill="#fff" stroke="none"/><circle cx="338" cy="274" r="4" fill="#fff" stroke="none"/>
+    <path d="M205 223 Q225 196 265 196 M379 223 Q359 196 319 196" fill="none"/>
+    <ellipse cx="292" cy="345" rx="24" ry="17" fill="#f4788a"/>
+    <path d="M254 391 Q266 369 292 375 Q318 369 330 391 Q340 424 292 424 Q244 424 254 391Z" fill="#5a2a3a"/>
+    <path d="M276 377 h32 v21 h-32 Z M292 378 v20" fill="#fff" stroke-width="6"/>
+    <path d="M230 345 L120 325 M230 362 L122 376 M354 345 L464 325 M354 362 L462 376" fill="none" stroke-width="6"/>
+    <path d="M192 420 q-32 -46 -4 -58 q14 -6 19 14 q6 -24 23 -15 q13 8 5 29 q20 -11 24 6 q3 22 -30 40 Z M392 420 q32 -46 4 -58 q-14 -6 -19 14 q-6 -24 -23 -15 q-13 8 -5 29 q-20 -11 -24 6 q-3 22 30 40 Z" fill="#f4a3ad" stroke-width="8"/>
+    <path d="M437 255 q24 34 0 44 q-24 -10 0 -44Z M142 273 q17 25 0 33 q-17 -8 0 -33Z" fill="#5cc8ea" stroke-width="6"/>
+  </g>
+  <circle cx="292" cy="292" r="206" fill="none" stroke="#e8e4ee" stroke-width="16"/>
+  <circle cx="292" cy="292" r="196" fill="none" stroke-width="6"/>
+  <path d="M142 232 Q170 163 236 132" fill="none" stroke="#fff" stroke-width="14"/>
+</g>
+</svg>
+<h1>Unfollow Rat</h1>
+<p>Узнайте, кто от вас отписался.</p>
+<p class="mute">Без пароля от Instagram. Файл никуда не отправляется: всё считается на вашем устройстве.</p>
+</header>
 
+
+<input id="file" type="file" multiple accept=".zip,.json,.html">
+<label id="drop" for="file"><b>Выбрать ZIP из Instagram</b><span class="mute">Файл из письма Instagram</span></label>
+<div id="msg" role="status"></div>
 <details class="card" open>
-<summary>Как получить файл из Instagram</summary>
+<summary><span>Как получить файл из Instagram</span></summary>
 <ol>
 <li>Instagram → Настройки → <b>Центр аккаунтов</b>.</li>
 <li><b>Ваша информация и разрешения</b> → <b>Скачать информацию</b> (или «Экспорт информации»).</li>
@@ -41,9 +108,6 @@ button{background:none;border:1px solid var(--line);color:var(--mute);border-rad
 </ol>
 </details>
 
-<label id="drop" for="file"><b>Выбрать ZIP из Instagram</b><br><span class="mute">или перетащите его сюда</span></label>
-<input id="file" type="file" multiple accept=".zip,.json,.html">
-<div id="msg" role="status"></div>
 <div id="out"></div>
 <button id="forget" type="button">Забыть сохранённые списки</button>
 </main>
@@ -145,8 +209,11 @@ function show(now) {
   $('msg').textContent = note;
   $('out').replaceChildren();
   const head = document.createElement('div');
-  head.className = 'card';
-  head.textContent = `Подписчиков: ${fers.size} · Подписок: ${fing.size}`;
+  head.className = 'stats';
+  for (const [n, label] of [[fers.size, 'подписчиков'], [fing.size, 'подписок']]) {
+    const c = document.createElement('div'), b = document.createElement('strong'), t = document.createElement('small');
+    c.className = 'card'; b.textContent = n; t.textContent = label; c.append(b, t); head.append(c);
+  }
   $('out').append(head);
 
   if (old) {
@@ -169,17 +236,27 @@ function store(v) {
 function block(title, names, open, hint) {
   const d = document.createElement('details'), s = document.createElement('summary'), list = document.createElement('div');
   d.className = 'card'; d.open = open; list.className = 'list';
-  s.textContent = `${title}: ${names.length}`;
+  const st = document.createElement('span'), badge = document.createElement('span');
+  st.textContent = title; badge.className = 'badge'; badge.textContent = names.length; s.append(st, badge);
   d.append(s);
   if (hint && names.length) {
-    const h = document.createElement('div'); h.className = 'mute'; h.textContent = hint; d.append(h);
+    const h = document.createElement('div'); h.className = 'mute hint'; h.textContent = hint; d.append(h);
   }
   for (const u of names) {
     const a = document.createElement('a');
-    a.textContent = '@' + u; a.href = 'https://www.instagram.com/' + u + '/'; a.target = '_blank'; a.rel = 'noopener';
+    const av = document.createElement('i'), nm = document.createElement('span');
+    av.textContent = u.replace(/^[._]+/, '')[0] || '@'; av.style.background = 'hsl(' + [...u].reduce((x, c) => (x * 31 + c.charCodeAt(0)) % 360, 0) + ' 55% 46%)';
+    av.setAttribute('aria-hidden', 'true'); nm.textContent = '@' + u; a.append(av, nm); a.href = 'https://www.instagram.com/' + u + '/'; a.target = '_blank'; a.rel = 'noopener';
     list.append(a);
   }
+  if (!names.length) { list.className = 'mute empty'; list.textContent = 'Таких нет'; }
   d.append(list);
+  if (names.length > 7) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'more';
+    const label = () => b.textContent = list.classList.contains('all') ? 'Свернуть' : 'Показать все (' + names.length + ')';
+    b.onclick = () => { list.classList.toggle('all'); label(); };
+    label(); d.append(b);
+  }
   $('out').append(d);
 }
 
