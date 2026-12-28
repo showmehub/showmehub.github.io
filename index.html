@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Кто отписался</title>
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--text:#1c1b19;--mute:#6d6a63;--line:#e4e1da;--acc:#c2410c}
+@media(prefers-color-scheme:dark){:root{--bg:#151412;--card:#1f1e1b;--text:#eeece6;--mute:#a29e95;--line:#33312c;--acc:#fb923c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
+main{max-width:620px;margin:0 auto;padding:24px 16px 60px}
+h1{font-size:28px;margin:0 0 4px}
+.mute{color:var(--mute)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:16px}
+ol{padding-left:20px;margin:8px 0 0}
+#drop{display:block;text-align:center;border:2px dashed var(--acc);border-radius:14px;padding:28px 16px;margin-top:16px;cursor:pointer}
+#drop b{color:var(--acc);font-size:18px}
+#file{position:absolute;opacity:0;width:1px;height:1px}
+summary{cursor:pointer;font-weight:600}
+.list{max-height:360px;overflow:auto;margin-top:8px}
+.list a{display:block;padding:8px 0;border-top:1px solid var(--line);color:var(--text);text-decoration:none;overflow-wrap:anywhere}
+.list a:hover{color:var(--acc)}
+#msg{margin-top:12px;color:var(--acc)}
+button{background:none;border:1px solid var(--line);color:var(--mute);border-radius:8px;padding:8px 12px;margin-top:16px;cursor:pointer}
+</style>
+</head>
+<body>
+<main>
+<h1>Кто отписался</h1>
+<div class="mute">Без пароля от Instagram. Файл никуда не отправляется: всё считается на вашем устройстве.</div>
+
+<details class="card" open>
+<summary>Как получить файл из Instagram</summary>
+<ol>
+<li>Instagram → Настройки → <b>Центр аккаунтов</b>.</li>
+<li><b>Ваша информация и разрешения</b> → <b>Скачать информацию</b> (или «Экспорт информации»).</li>
+<li>Выберите только <b>Подписчики и подписки</b>.</li>
+<li>Формат <b>JSON</b>, период <b>за всё время</b> (это важно).</li>
+<li>Дождитесь письма, скачайте <b>ZIP</b> и выберите его ниже.</li>
+</ol>
+</details>
+
+<label id="drop" for="file"><b>Выбрать ZIP из Instagram</b><br><span class="mute">или перетащите его сюда</span></label>
+<input id="file" type="file" multiple accept=".zip,.json,.html">
+<div id="msg" role="status"></div>
+<div id="out"></div>
+<button id="forget" type="button">Забыть сохранённые списки</button>
+</main>
+
+<script>
+const KEY = 'unfollow-v1';
+const WANT = /^(followers(_\d+)?|following)\.(json|html)$/i;
+const $ = id => document.getElementById(id);
+const base = p => p.split(/[\\/]/).pop();
+
+async function unzip(file) {
+  const tail = new DataView(await file.slice(Math.max(0, file.size - 65558)).arrayBuffer());
+  let e = tail.byteLength - 22;
+  while (e >= 0 && tail.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw Error('Это не ZIP-архив или он скачался не полностью.');
+  const count = tail.getUint16(e + 10, true), size = tail.getUint32(e + 12, true), start = tail.getUint32(e + 16, true);
+  if (start === 0xffffffff) throw Error('Архив слишком большой. Закажите только «Подписчики и подписки».');
+  const dir = new DataView(await file.slice(start, start + size).arrayBuffer());
+  const out = [];
+  for (let i = 0, p = 0; i < count; i++) {
+    const method = dir.getUint16(p + 10, true), packed = dir.getUint32(p + 20, true);
+    const n = dir.getUint16(p + 28, true), x = dir.getUint16(p + 30, true), c = dir.getUint16(p + 32, true);
+    const offset = dir.getUint32(p + 42, true);
+    const name = base(new TextDecoder().decode(new Uint8Array(dir.buffer, p + 46, n)));
+    p += 46 + n + x + c;
+    if (!WANT.test(name)) continue;
+    const local = new DataView(await file.slice(offset, offset + 30).arrayBuffer());
+    const from = offset + 30 + local.getUint16(26, true) + local.getUint16(28, true);
+    let blob = file.slice(from, from + packed);
+    if (method === 8) blob = await new Response(blob.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+    out.push({ name, text: await blob.text() });
+  }
+  return out;
+}
+
+const fromUrl = u => (String(u || '').match(/instagram\.com\/(?:_u\/)?([A-Za-z0-9._]+)/) || [])[1];
+
+function parse({ name, text }) {
+  if (/html$/i.test(name)) {
+    const doc = new DOMParser().parseFromString(text, 'text/html');
+    return [...doc.querySelectorAll('a[href*="instagram.com/"]')].map(a => ({ u: fromUrl(a.getAttribute('href')), t: 0 }));
+  }
+  const data = JSON.parse(text);
+  const rows = Array.isArray(data) ? data : data.relationships_following || data.relationships_followers || [];
+  return rows.map(r => {
+    const s = (r.string_list_data || [])[0] || {};
+    return { u: s.value || r.title || fromUrl(s.href), t: s.timestamp || 0 };
+  });
+}
+
+async function handle(files) {
+  $('msg').textContent = 'Читаю…';
+  $('out').replaceChildren();
+  try {
+    const docs = [];
+    for (const f of files) {
+      if (/\.zip$/i.test(f.name)) docs.push(...await unzip(f));
+      else if (WANT.test(f.name)) docs.push({ name: f.name, text: await f.text() });
+    }
+    const followers = new Set(), following = new Set();
+    let date = 0;
+    for (const d of docs) {
+      const set = /^followers/i.test(d.name) ? followers : following;
+      for (const { u, t } of parse(d)) {
+        if (!u || !/^[A-Za-z0-9._]+$/.test(u)) continue;
+        set.add(u.toLowerCase());
+        date = Math.max(date, t);
+      }
+    }
+    if (!followers.size || !following.size)
+      throw Error('Не нашёл списки подписчиков и подписок. Нужен ZIP с разделом «Подписчики и подписки».');
+    show({ date, followers: [...followers].sort(), following: [...following].sort() });
+  } catch (err) {
+    $('msg').textContent = err.message;
+  }
+}
+
+function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }
+
+const same = (a, b) => a && b && a.followers.join() === b.followers.join() && a.following.join() === b.following.join();
+
+function show(now) {
+  const saved = load();
+  let old = saved.last, note = '';
+  if (same(old, now)) old = saved.prev;
+  else if (old) {
+    const common = now.followers.filter(u => new Set(old.followers).has(u)).length;
+    if (common < Math.min(old.followers.length, now.followers.length) * 0.3) {
+      note = 'Похоже, это другой аккаунт: сравнивать с прошлым разом не стал.';
+      old = null;
+      store({ last: now });
+    } else if (now.date && old.date && now.date < old.date) {
+      note = 'Этот архив старее сохранённого, поэтому сравнения с прошлым разом нет.';
+      old = null;
+    } else store({ prev: old, last: now });
+  } else store({ last: now });
+
+  const fers = new Set(now.followers), fing = new Set(now.following);
+  $('msg').textContent = note;
+  $('out').replaceChildren();
+  const head = document.createElement('div');
+  head.className = 'card';
+  head.textContent = `Подписчиков: ${fers.size} · Подписок: ${fing.size}`;
+  $('out').append(head);
+
+  if (old) {
+    const before = new Set(old.followers);
+    block('Отписались с прошлого раза', old.followers.filter(u => !fers.has(u)), true,
+      'Сюда же попадают удалённые, заблокированные и сменившие имя аккаунты.');
+    block('Новые подписчики', now.followers.filter(u => !before.has(u)), false);
+  } else if (!note) {
+    $('msg').textContent = 'Списки запомнил. Загрузите новый архив через неделю-другую, и покажу, кто отписался.';
+  }
+  block('Вы подписаны, а они на вас нет', now.following.filter(u => !fers.has(u)), true);
+  block('Они подписаны, а вы на них нет', now.followers.filter(u => !fing.has(u)), false);
+}
+
+function store(v) {
+  try { localStorage.setItem(KEY, JSON.stringify(v)); }
+  catch { alert('Браузер не дал сохранить списки: сравнить в следующий раз не получится.'); }
+}
+
+function block(title, names, open, hint) {
+  const d = document.createElement('details'), s = document.createElement('summary'), list = document.createElement('div');
+  d.className = 'card'; d.open = open; list.className = 'list';
+  s.textContent = `${title}: ${names.length}`;
+  d.append(s);
+  if (hint && names.length) {
+    const h = document.createElement('div'); h.className = 'mute'; h.textContent = hint; d.append(h);
+  }
+  for (const u of names) {
+    const a = document.createElement('a');
+    a.textContent = '@' + u; a.href = 'https://www.instagram.com/' + u + '/'; a.target = '_blank'; a.rel = 'noopener';
+    list.append(a);
+  }
+  d.append(list);
+  $('out').append(d);
+}
+
+$('file').onchange = e => { handle([...e.target.files]); e.target.value = ''; };
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => { e.preventDefault(); handle([...e.dataTransfer.files]); });
+$('forget').onclick = () => { localStorage.removeItem(KEY); $('out').replaceChildren(); $('msg').textContent = 'Сохранённые списки удалены.'; };
+</script>
+</body>
+</html>
